@@ -2823,7 +2823,134 @@ why it exists: substring matching instead of exact origin comparison --
                the right place"
 fix: validate the Referer (or better, Origin) header as an EXACT match
      against the expected scheme+host, never a substring/contains check
-                     
+
+
+======================================================
+NMAP — FULL REFERENCE 
+======================================================
+
+WHAT IT IS
+Network scanner — discovers live hosts, open ports, services,
+versions, OS, and runs scripts against targets.
+
+HOST DISCOVERY (PING TYPES)
+-PR  ARP scan — sends frame to broadcast, target responds with MAC
+               most reliable on local network, no IP layer needed
+-PE  ICMP echo request — standard ping, asks "are you alive?"
+-PP  ICMP timestamp request (Type 13/14) — bypasses firewalls
+     that block echo requests
+-PM  ICMP address mask request (Type 17/18) — alternative bypass
+-PS  TCP SYN ping — sends SYN, open port replies SYN-ACK,
+               closed port replies RST. Either = host is up
+-PU  UDP ping — sends to unlikely-open port, expects ICMP
+               port unreachable response = host is up
+-PA  TCP ACK ping — sends ACK, expects RST back
+
+PRIVILEGE RULE FOR PING
+Unprivileged user → use -PS (TCP SYN, no raw socket needed)
+Privileged (root) → use -PA (TCP ACK, requires raw socket)
+
+DNS OPTIONS
+-n   no DNS lookup (faster)
+-R   reverse DNS lookup for all hosts including offline
+
+HOST DISCOVERY ONLY
+-sn  ping sweep — find live hosts, no port scan
+
+PORT STATES (6 TOTAL)
+open          — actively accepting connections
+closed        — accessible but no service listening, returns RST
+filtered      — firewall blocking, nmap can't determine state
+unfiltered    — accessible but state undetermined (ACK scan result)
+open|filtered — open or filtered, can't distinguish (NULL/FIN/Xmas)
+closed|filtered — closed or filtered, can't distinguish
+
+TCP HEADER FLAGS
+URG — urgent pointer field is significant, process immediately
+ACK — acknowledgment number is significant
+PSH — pass data to app promptly, don't wait for buffer
+RST — reset connection (firewall uses this to cut connections)
+SYN — synchronise sequence numbers, initiates 3-way handshake
+FIN — sender has no more data to send, graceful close
+
+PORT SCAN TYPES
+-sT  TCP connect: SYN→SYN-ACK→ACK→RST  (full connection, logged)
+-sS  TCP SYN:     SYN→SYN-ACK→RST      (half-open, stealthier)
+-sA  ACK scan:    ACK→RST               (maps firewall rules,
+                                         unfiltered=RST received)
+-sN  NULL scan:   no flags set          (open=silence, closed=RST)
+-sF  FIN scan:    FIN only              (open=silence, closed=RST)
+-sX  Xmas scan:   FIN+PSH+URG          (open=silence, closed=RST)
+-sI  Idle scan:   uses zombie host, your IP never touches target
+
+NULL/FIN/XMAS LIMITATION
+Only work on Linux — Windows responds RST to all three
+regardless of port state, making results useless on Windows targets
+Use case: firewall evasion when SYN is blocked
+
+SPEED AND PERFORMANCE
+-F          fast mode — top 100 ports only
+-r          scan ports in consecutive order (not random)
+-T<0-5>     timing template
+            T0/T1: very slow, IDS evasion
+            T3: default
+            T4: faster, recommended for CTF/lab
+            T5: fastest, noisy, may miss results
+Rule: higher number = faster speed but lower accuracy
+
+ADVANCED SCAN TYPES (FIREWALL EVASION)
+SYN default — firewall sees and may block
+NULL/FIN/Xmas — exploits RFC behavior: open ports stay silent,
+                closed ports must RST
+Cross-reference: if port RSTs on all three = definitely closed
+On real engagement: SYN first, switch to stealth scans if blocked
+
+POST PORT SCAN — THREE CORE CAPABILITIES
+-sV         service version detection
+            get exact version numbers → searchsploit/CVE lookup
+            --version-intensity 0-9 (default 5, max 9)
+-O          OS fingerprinting
+            needs 1 open + 1 closed port to work accurately
+            returns: OS family, version, kernel range
+-sC         default NSE script scan (--script=default)
+            auto-runs: ftp-anon, ssh-hostkey, smb-os-discovery,
+            http-title, mysql-info, and more
+
+STANDARD RECON SCAN (USE THIS EVERY ENGAGEMENT)
+nmap -sV -sC -O TARGET -oA output_filename
+Covers: versions + scripts + OS in one pass
+
+NSE SCRIPT CATEGORIES
+safe     — safe to run on any target
+default  — run with -sC
+vuln     — check for known vulnerabilities
+exploit  — attempt exploitation
+auth     — test authentication
+brute    — brute force credentials
+Run specific: --script=script-name
+Run category: --script=vuln
+
+OUTPUT FORMATS
+-oN  normal text — human readable
+-oX  XML — importable into Metasploit directly
+-oG  greppable — use with grep/awk for parsing
+-oA  all three simultaneously (always use this)
+
+METASPLOITABLE 2 ATTACK SURFACE (from scan)
+Port 1524  bindshell root shell — nc TARGET 1524
+Port 21    vsftpd 2.3.4 backdoor — :) in username → shell port 6200
+Port 445   Samba 3.0.20 — CVE-2007-2447 usermap_script RCE
+Port 6667  UnrealIRCd — CVE-2010-2075 backdoor
+Port 8180  Tomcat 5.5 — default creds + WAR = RCE
+Port 21    anonymous FTP login allowed
+Port 80    phpinfo.php, phpMyAdmin, wp-config.php# exposed
+SMB        message signing disabled — NTLM relay possible
+
+NIKTO WEB SCANNER
+nikto -h http://TARGET
+Run after Nmap confirms HTTP open
+Checks: outdated software, exposed files/dirs, misconfigs,
+        dangerous HTTP methods, info disclosure headers                     
                                                                      
 ======================================================
 THINGS I STILL NEED TO PRACTICE

@@ -2951,6 +2951,68 @@ nikto -h http://TARGET
 Run after Nmap confirms HTTP open
 Checks: outdated software, exposed files/dirs, misconfigs,
         dangerous HTTP methods, info disclosure headers                     
+
+======================================================
+PROTOCOLS AND SERVERS [11/27/2026] 
+======================================================
+HTTP METHOD TESTING
+curl -X OPTIONS -i TARGET          → check Allow header (often absent/unreliable)
+curl -X PUT -i TARGET/file -d data → test if PUT enabled (file upload vector)
+curl -X DELETE -i TARGET/file      → test if DELETE enabled
+curl -X TRACE -i TARGET            → test if TRACE enabled (XST risk)
+405 response still reveals Allow header — use this if OPTIONS is unreliable
+
+SMTP USER ENUMERATION
+telnet TARGET 25
+VRFY username
+250/252 = user exists | 550 = user doesn't exist
+Next step: feed confirmed usernames into password spray/brute force
+Enumeration first = avoid wasted attempts on invalid accounts
+
+POP3 vs IMAP — WHY IT MATTERS
+POP3: downloads mail to client, deletes from server (default)
+      → stolen creds often yield near-empty mailbox
+IMAP: mail stays synced on server permanently
+      → stolen creds = full historical mailbox access, ongoing, remote
+
+CLEARTEXT PROTOCOLS — SHARED VULNERABILITY
+FTP, Telnet, plaintext POP3/IMAP/SMTP all transmit credentials
+unencrypted — capturable via tcpdump/Wireshark on same network segment
+Fix (protocol-specific, not generic):
+  FTP    → FTPS or SFTP
+  Telnet → SSH
+  POP3   → POP3S (995) or IMAPS (993)
+
+SSL/TLS CIPHER RED FLAGS (reading cipher suite names)
+EXPORT  → deliberately weakened (1990s US export law)
+DES/3DES → outdated, vulnerable to SWEET32
+RC4     → broken stream cipher, banned RFC 7465
+RC2     → old, weak
+anon    → NO SERVER AUTHENTICATION — strong encryption still fails
+          because MITM is trivial with no identity verification
+MD5     → broken hash, no integrity guarantee
+SHA1 cert signature → insecure, separate finding from cipher strength
+
+ANONYMOUS KEY EXCHANGE — WHY IT'S CRITICAL DESPITE STRONG CIPHER
+TLS_DH_anon_WITH_AES_256_CBC_SHA — AES-256 is strong, but "anon"
+means no certificate verification occurs. Attacker MITMs by
+presenting own key — client can't detect it, no identity check exists.
+Score capped at F regardless of encryption strength.
+
+SWEET32 ATTACK
+Targets 64-bit block ciphers (3DES, DES) specifically
+Mechanism: birthday paradox — after ~2^32 blocks (~32GB) encrypted
+under same key, ciphertext block collisions become probable
+Collision + known plaintext fragment = can recover other plaintext
+(e.g. session cookies) via statistical analysis
+Fix: use AES (128-bit block) — immune to SWEET32 by block size alone
+Not fixable by longer key — structural flaw in block size itself
+
+DEPRECATED PROTOCOL VERSIONS
+SSLv3    → vulnerable to POODLE (CVE-2014-3566)
+TLSv1.0  → vulnerable to BEAST, deprecated by PCI-DSS
+Finding both = report as "service supports deprecated TLS/SSL versions"
+   
                                                                      
 ======================================================
 THINGS I STILL NEED TO PRACTICE

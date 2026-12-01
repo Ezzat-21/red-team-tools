@@ -3032,7 +3032,71 @@ msf exploit(...) > run
 
 RESULT: instant root shell — uid=0(root) gid=0(root)
 First live Metasploit exploitation completed successfully.   
-                                                                     
+
+========================================================   
+METERPRETER — LINUX VS WINDOWS LIMITATIONS [12/1/2026] 
+======================================================== 
+
+LINUX METERPRETER (x86/linux) LACKS:
+- priv extension (no hashdump, no getsystem)
+- migrate command
+These rely on Windows-specific process/credential mechanics
+
+LINUX HASH EXTRACTION — MANUAL WORKFLOW
+download /etc/passwd  → local file
+download /etc/shadow  → local file (requires root — you have it)
+unshadow passwd shadow > combined.txt
+john combined.txt --wordlist=rockyou.txt
+This replaces hashdump on Linux targets
+
+SUSPICIOUS PROCESS PATTERN — DELETED BINARY STILL RUNNING
+ps shows: process path marked "(deleted)"
+/proc/<pid>/exe still resolves — process has open handle to
+deleted file, runs entirely from memory
+Classic backdoor/payload hiding technique — evades disk-based AV
+Investigate: ls -la /proc/<pid>/exe, cat /proc/<pid>/cmdline
+
+MIGRATE LIMITATION
+migrate command unsupported on Linux x86 Meterpreter
+Full feature parity (migrate, priv, getsystem) is Windows-only
+Linux post-exploitation relies more on manual technique                                                                  
+========================================================   
+PASSWORD CRACKING — JOHN THE RIPPER WORKFLOW [12/1/2026]
+======================================================== 
+
+EXTRACT WORDLIST (ONE-TIME SETUP)
+rockyou.txt ships compressed by default on Kali
+sudo gunzip /usr/share/wordlists/rockyou.txt.gz
+
+LINUX HASH CRACKING WORKFLOW
+download /etc/passwd  → local
+download /etc/shadow  → local (requires root)
+unshadow passwd shadow > combined.txt
+john combined.txt --wordlist=/usr/share/wordlists/rockyou.txt
+
+HASH FORMAT AMBIGUITY
+John sometimes flags: "detected X, but also recognized as Y"
+Try default format first — usually correct for Metasploitable 2's
+older crypt implementation (md5crypt, not md5crypt-long)
+Only force alternate format if default yields zero/partial results
+
+VIEW CRACKED RESULTS
+john --show combined.txt
+(more reliable than reading the live terminal output)
+
+METASPLOITABLE 2 CRACKED CREDENTIALS
+sys:      batman        — dictionary word
+klog:     123456789     — sequential numeric, common breach pattern
+service:  service       — password = username (common service
+                           account misconfiguration, flag in reports)
+4 hashes uncracked with rockyou.txt — would need larger wordlist,
+rule-based mutation (--rules), or targeted OSINT wordlist
+
+KNOWING WHEN TO STOP
+Not every hash cracks with a standard wordlist — document uncracked
+hashes as a finding with remediation suggestion, don't brute force
+indefinitely on time-constrained engagements
+ 
 ======================================================
 THINGS I STILL NEED TO PRACTICE
 ======================================================
